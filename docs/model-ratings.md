@@ -84,6 +84,16 @@ Current sources include:
 
 Source categories are mapped onto Bearing task types and normalised within the relevant source cohort.
 
+#### Artificial Analysis API v2 and Performance v3
+
+Bearing reads the Free or Pro v2 list endpoint. The old performance fields cease supplying measurements on 10 December 2026. New means are stored as `aa_speed_v3`, `aa_ttft_v3` and `aa_ttfa_v3` (time to first answer token). The latter is retained for inspection, not blended with time to first token. Old median rows remain historical. Missing measurements are omitted, never zero-filled.
+
+The Intelligence Index category includes the reported major/minor version (for example `aa_intelligence_v5`), so the previous composite is not silently overwritten. Retired Coding and Agentic indices and unversioned composite rows are excluded from current evidence. Active AA reads use the latest source snapshot date, not older per-model fallback measurements. Specialist indices and new benchmark rows are collected where available; only directly applicable coding tests are newly mapped to general coding fitness. No domain-specific index is assumed to measure general expertise. The production weighting policy is unchanged.
+
+A refresh rejects empty or incomplete paginated cohorts, inconsistent Intelligence Index versions and total loss of required headline categories before writing. Category counts and tier/version are logged. Per-model nulls and unavailable Pro-only fields are expected. Snapshot dates record the ingestion day, not the date of every underlying measurement.
+
+Source: [Artificial Analysis API documentation](https://artificialanalysis.ai/data-api/docs).
+
 ## Benchmark evidence does not automatically control production ranking
 
 External benchmarks are useful but imperfect. They can differ in task construction, cohort, model variant, recency and how closely they represent a user's real job.

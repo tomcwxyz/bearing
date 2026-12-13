@@ -70,11 +70,11 @@ export const CATEGORY_TO_TASKS: Record<BenchmarkSource, Record<string, TaskType[
   },
   artificialanalysis: {
     // AA top-line indices.
-    // aa_intelligence is a composite of MMLU/GPQA/HLE/AIME — primarily a
-    // reasoning + analysis signal. Also a reasonable proxy for qa breadth.
-    aa_intelligence: ['reasoning', 'analyse', 'qa'],
-    aa_coding: ['code'],
-    aa_agentic: ['code', 'reasoning'],
+    // The versioned composite is resolved by benchmarkTasks below.
+    // Discontinued coding/agentic indices have no active task mapping.
+    frontiercode_v2_0: ['code'],
+    terminalbench_v4_1: ['code'],
+    // Specialist indices remain inspectable evidence, not general task scores.
     aa_math: ['math'],
     // Knowledge-style multi-choice benchmarks → qa + analyse.
     mmlu_pro: ['qa', 'analyse'],
@@ -115,6 +115,13 @@ export const CATEGORY_TO_TASKS: Record<BenchmarkSource, Record<string, TaskType[
   ecologits: {
     inference_efficiency: [],
   },
+}
+
+export function benchmarkTasks(source: BenchmarkSource, category: string): TaskType[] | undefined {
+  if (source === 'artificialanalysis' && /^aa_intelligence_v[0-9]+(?:\.[0-9]+)?$/.test(category)) {
+    return ['reasoning', 'analyse', 'qa']
+  }
+  return CATEGORY_TO_TASKS[source]?.[category]
 }
 
 export interface SnapshotRow {
@@ -294,6 +301,18 @@ export async function getLatestBenchmarkScores(): Promise<BenchmarkScoreMap> {
       FROM benchmark_snapshots
       WHERE bearing_slug IS NOT NULL
         AND (signal_type = 'task' OR signal_type IS NULL)
+        AND (source <> 'artificialanalysis' OR (
+          source_category NOT IN ('aa_coding', 'aa_agentic', 'aa_intelligence')
+          AND snapshot_date = (
+            SELECT MAX(snapshot_date) FROM benchmark_snapshots
+            WHERE source = 'artificialanalysis'
+          )
+          AND (source_category NOT LIKE 'aa_intelligence_v%' OR source_category = (
+            SELECT source_category FROM benchmark_snapshots
+            WHERE source = 'artificialanalysis' AND source_category LIKE 'aa_intelligence_v%'
+            ORDER BY snapshot_date DESC, captured_at DESC LIMIT 1
+          ))
+        ))
       ORDER BY source, source_category, bearing_slug, snapshot_date DESC, captured_at DESC
     )
     SELECT
@@ -313,7 +332,7 @@ export async function getLatestBenchmarkScores(): Promise<BenchmarkScoreMap> {
     const slug = row.bearing_slug as string
     const score = Number(row.normalised_score)
     if (!Number.isFinite(score)) continue
-    const tasks = CATEGORY_TO_TASKS[source]?.[cat]
+    const tasks = benchmarkTasks(source, cat)
     if (!tasks) continue
 
     for (const task of tasks) {
@@ -375,6 +394,13 @@ export async function getLatestPerformanceSignals(): Promise<Map<string, number>
       bearing_slug, source, signal_type, normalised_score
     FROM benchmark_snapshots
     WHERE bearing_slug IS NOT NULL AND signal_type <> 'task'
+      AND (source <> 'artificialanalysis' OR (
+        source_category IN ('aa_speed_v3', 'aa_ttft_v3')
+        AND snapshot_date = (
+          SELECT MAX(snapshot_date) FROM benchmark_snapshots
+          WHERE source = 'artificialanalysis'
+        )
+      ))
     ORDER BY bearing_slug, source, signal_type, snapshot_date DESC, captured_at DESC
   `
 
