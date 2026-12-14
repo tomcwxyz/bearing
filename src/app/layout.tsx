@@ -4,7 +4,7 @@ import { Analytics } from "@/components/analytics";
 import "./globals.css";
 import { contributorDemoEnabled } from "@/lib/contributor-demo-mode";
 
-const siteUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://findbearing.org";
+const siteUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://www.findbearing.org";
 
 export const metadata: Metadata = {
   title: {
