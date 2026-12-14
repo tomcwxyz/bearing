@@ -1,3 +1,5 @@
+import type { Metadata } from 'next'
+import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getModelLive, TASK_TYPE_LABELS } from '@/lib/registry'
@@ -40,13 +42,26 @@ function taskLabel(task: string): string {
   return (TASK_TYPE_LABELS as Record<string, string>)[task] ?? task
 }
 
+const loadModel = cache(getModelLive)
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params
+  const model = await loadModel(slug)
+  if (!model) notFound()
+  return {
+    title: model.name,
+    description: `Explore ${model.name} from ${model.provider}: capabilities, pricing, strengths, limitations, transparency and sustainability.`,
+    alternates: { canonical: '/models/' + encodeURIComponent(model.slug) },
+  }
+}
+
 export default async function ModelDetailPage({
   params,
 }: {
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const model = await getModelLive(slug)
+  const model = await loadModel(slug)
   if (!model) notFound()
 
   const t = model.transparency
